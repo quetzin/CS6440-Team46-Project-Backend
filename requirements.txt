@@ -1,0 +1,5 @@
+fhir.resources
+fastapi[all]
+uvicorn[standard]
+pydantic
+typing
