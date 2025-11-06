@@ -1,18 +1,144 @@
-from typing import List
-from fhir.resources.patient import Patient
+from datetime import datetime
+from typing import Dict, List, Optional
+from fastapi.responses import JSONResponse
 from fastapi import APIRouter, HTTPException
+from starlette.requests import Request
 from api.observation import observations_db
 from api.monitoring import monitored_labs
+from services.auth import BASE_URL
+from utils.labs import generate_fake_labs
+from fhir.resources.patient import Patient
+import httpx
 
 router = APIRouter()
 
-# Temporary patient list
-patients_db: List[Patient] = []
+def format_patient_name(patient: Dict) -> str:
+  names = patient.get("name", [])
+  if not names:
+    return "Unknown"
+  name = names[0]
+  prefix = " ".join(name.get("prefix", []))
+  given = " ".join(name.get("given", []))
+  family = name.get("family", "")
+  full_name = " ".join(part for part in [prefix, given, family] if part)
+  return full_name.strip() or "Unknown"
+
+def calculate_age(birth_date: Optional[str]) -> Optional[int]:
+  if not birth_date:
+    return None
+  birth_date = datetime.strptime(birth_date, "%Y-%m-%d")
+  age = (datetime.now() - birth_date).days // 365
+  return age
+
+def calculate_status(vitals: Dict[str, Optional[float]]) -> str:
+  status = "normal"
+  # Logic to calculate status based on vitals
+  if vitals.get("heartRate") and vitals["heartRate"] > 120:
+    status = "critical"
+  elif vitals.get("heartRate") and vitals["heartRate"] > 100:
+    status = "abnormal"
+  elif vitals.get("bpSys") and vitals["bpSys"] > 140:
+    status = "critical"
+  elif vitals.get("bpSys") and vitals["bpSys"] > 120:
+    status = "abnormal"
+  elif vitals.get("spo2") and vitals["spo2"] < 90:
+    status = "critical"
+  elif vitals.get("spo2") and vitals["spo2"] < 95:
+    status = "abnormal"
+  elif vitals.get("temp") and vitals["temp"] > 38.0:
+    status = "critical"
+  elif vitals.get("temp") and vitals["temp"] > 37.3:
+    status = "abnormal"
+  return status
 
 # Get all patients
-@router.get("/patients/", response_model=List[Patient])
-async def get_all_patients():
-  return patients_db
+@router.get("/patients")
+async def get_patients(request: Request):
+  token = request.session.get("token")
+  if not token:
+    raise HTTPException(status_code=401, detail="No SMART token found")
+
+  headers = {
+    "Authorization": f"Bearer {token['access_token']}",
+    "Accept": "application/fhir+json"
+  }
+
+  async with httpx.AsyncClient() as client:
+    resp = await client.get(f"{BASE_URL}/Patient?_count=16", headers=headers)
+    resp.raise_for_status()
+    bundle = resp.json()
+
+    patients = []
+    for entry in bundle.get("entry", []):
+      patient = entry["resource"]
+      pid = str(patient["id"])
+
+      # Calculate age
+      birth_date = patient.get("birthDate")
+      age = calculate_age(birth_date)
+
+      # Get the sex (gender in FHIR)
+      sex = patient.get("gender", "Unknown")
+
+      #TODO: Replace the code below with an actual request
+      # Fetch vitals (replace with an actual fetch from the EHR system)
+      import random
+      vitals = {
+        "heartRate": random.randint(80, 140),
+        "bpSys": random.randint(90, 160),
+        "bpDia": random.randint(60, 100),
+        "spo2": random.randint(85, 100),
+        "respRate": random.randint(12, 30),
+        "temp": round(random.uniform(35.0, 39.5), 1)
+      }
+      #TODO: Replace the code above with an actual request
+
+      # Fetch weight from Observation
+      weight_lb = None
+      weight_resp = await client.get(f"{BASE_URL}/Observation?patient={pid}&category=vital-signs&code=29463-7&_count=1", headers=headers)
+      weight_resp.raise_for_status()
+      weight_data = weight_resp.json().get("entry", [])
+      if weight_data:
+        weight_lb = "%.2f" % weight_data[0].get("resource", {}).get("valueQuantity", {}).get("value")
+
+      # Fetch lab results
+      labs = []
+      labs_resp = await client.get(f"{BASE_URL}/Observation?patient={pid}&category=laboratory&_count=10", headers=headers)
+      labs_resp.raise_for_status()
+      labs_data = labs_resp.json().get("entry", [])
+      for lab_entry in labs_data:
+        lab_resource = lab_entry.get("resource", {})
+        lab_name = lab_resource.get("code", {}).get("text")
+        lab_value = lab_resource.get("valueQuantity", {}).get("value")
+        lab_unit = lab_resource.get("valueQuantity", {}).get("unit")
+        lab_date = lab_resource.get("effectiveDateTime")
+
+        if lab_name and lab_value is not None:
+          labs.append({
+            "name": lab_name,
+            "value": lab_value,
+            "unit": lab_unit,
+            "date": lab_date
+          })
+
+      # Calculate status based on vitals and labs
+      status = calculate_status(vitals)
+
+      patients.append({
+        "id": pid,
+        "name": format_patient_name(patient),
+        "age": age,
+        "sex": sex,
+        "weightLb": weight_lb or "Not Available",
+        "status": status,
+        "vitals": vitals,
+        "labs": labs or "Not Available"
+      })
+
+  return JSONResponse(patients)
+
+# Temporary patient list
+patients_db: List[Patient] = []
 
 # Create a patient
 @router.post("/patient")
