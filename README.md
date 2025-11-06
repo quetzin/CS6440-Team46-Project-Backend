@@ -4,24 +4,38 @@
 ```
 app/
 ├── api/
-│   ├── labs.py           # Lab retrevial
-│   ├── monitoring.py     # Patient monitoring
-│   ├── patients.py       # Patient retrevial
+│   ├── observation.py    # Lab retrevial (Needs refactoring)
+│   ├── monitoring.py     # Patient monitoring (Needs refactoring)
+│   ├── patients.py       # Patient retrevial (Needs refactoring)
 │   └── prediction.py     # ML Prediction API
 ├── services/
-│   ├── auth.py           # SMART on FHIR/Auth logic
-│   └── epic_connector.py # Epic dummy connector
-├── main.py               # Entry point
+│   └── auth.py           # SMART on FHIR/Auth logic
+├── utils/
+│   ├── labs.py           # Lab helper functions
+│   └── filter.py         # Filter helper functions
+└── main.py               # Entry point
 ```
 
 ## Quick start
 ```bash
 python3.10 -m venv .venv
 source .venv/bin/activate
-python -m uvicorn main:app --reload
+pip install -r requirements.txt
+python main.py
 ```
-Browse to http://127.0.0.1:8000/docs for the API's web UI.
-Use it for data retrieval. Use the following below for data creation:
+
+## Endpoints
+```
+http://127.0.0.1:8000/docs      # API's web UI
+http://127.0.0.1:8000/login     # Dummy login - redirects to frontend
+http://127.0.0.1:8000/launch    # HAPI FHIR Launcher entry point
+http://127.0.0.1:8000/authorize # Auth entrypoint
+http://127.0.0.1:8000/callback  # Auth callback
+
+```
+
+# Most information below requires refactoring:
+Use the following below for data creation:
 
 ## Creating a Patient (ID 12345)
 ```bash

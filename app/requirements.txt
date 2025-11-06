@@ -1,0 +1,10 @@
+authlib
+datetime
+fhir.resources
+fhirclient
+fastapi[all]
+httpx
+pydantic
+typing
+uvicorn[standard]
+starlette
