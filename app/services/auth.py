@@ -10,11 +10,8 @@ oauth = OAuth()
 #SMART_FHIR_BASE = "https://r4.smarthealthit.org"
 BASE_URL = "https://launch.smarthealthit.org/v/r4/fhir"
 SCOPE = "patient/*.* user/*.* launch launch/patient launch/encounter fhirUser profile offline_access"
-#SCOPE = "patient/*.* user/*.* launch launch/patient launch/encounter openid fhirUser profile offline_access"
 
 server_metadata_url = f"{BASE_URL}/.well-known/smart-configuration"
-#AUTHORIZE_URL = "https://launch.smarthealthit.org/v/r4/auth/authorize"
-#TOKEN_URL = "https://launch.smarthealthit.org/v/r4/auth/token"
 CLIENT_ID = "example-client-id"
 REDIRECT_URI = "http://localhost:8000/callback"
 

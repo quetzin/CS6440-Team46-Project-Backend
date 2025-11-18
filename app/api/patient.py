@@ -54,6 +54,11 @@ def calculate_status(vitals: Dict[str, Optional[float]]) -> str:
 # Get all patients
 @router.get("/patients")
 async def get_patients(request: Request):
+
+  # check cache first
+  if hasattr(request.app.state, "patient_cache"):
+    return JSONResponse(request.app.state.patient_cache)
+    
   token = request.session.get("token")
   if not token:
     raise HTTPException(status_code=401, detail="No SMART token found")
@@ -135,7 +140,24 @@ async def get_patients(request: Request):
         "labs": labs or "Not Available"
       })
 
+  # Store first request in app state (IN-MEMORY CACHE)
+  request.app.state.patient_cache = patients
+
   return JSONResponse(patients)
+
+@router.get("/patients/{pid}")
+async def get_patient_by_id(pid: str, request: Request):
+  # ensure cache exists
+  cache = getattr(request.app.state, "patient_cache", None)
+  if cache is None:
+    raise HTTPException(404, "Patient list not loaded yet. Call /patients first.")
+
+  # search cache
+  for patient in cache:
+    if patient["id"] == pid:
+      return patient
+
+  raise HTTPException(404, "Patient not found")
 
 # Temporary patient list
 patients_db: List[Patient] = []
