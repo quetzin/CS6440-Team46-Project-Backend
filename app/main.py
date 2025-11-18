@@ -9,7 +9,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI()
-app.add_middleware(SessionMiddleware, secret_key="test-secret-key")
+app.add_middleware(SessionMiddleware, secret_key="test-secret-key", same_site="lax", https_only=False)
 
 app.add_middleware(
   CORSMiddleware,
