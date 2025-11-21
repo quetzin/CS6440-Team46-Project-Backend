@@ -8,3 +8,6 @@ pydantic
 typing
 uvicorn[standard]
 starlette
+joblib
+pandas
+sklearn
