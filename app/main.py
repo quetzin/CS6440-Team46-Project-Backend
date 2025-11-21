@@ -4,7 +4,7 @@ from api.patient import router as patients_router
 from api.monitoring import router as monitored_labs_router
 from api.observation import router as labs_router
 from services.auth import router as auth_router
-#from backend.app.api.prediction import router as prediction_router
+from api.prediction import router as prediction_router
 from starlette.middleware.sessions import SessionMiddleware
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -22,7 +22,7 @@ app.add_middleware(
 app.include_router(patients_router, prefix="/api")
 app.include_router(monitored_labs_router, prefix="/api")
 app.include_router(labs_router, prefix="/api")
-#app.include_router(prediction_router, prefix="/api")
+app.include_router(prediction_router, prefix="/api")
 app.include_router(auth_router, prefix="")
 
 # Get root status
