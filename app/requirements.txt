@@ -8,6 +8,9 @@ pydantic
 typing
 uvicorn[standard]
 starlette
+fastapi
+uvicorn
+fhir
 joblib
 pandas
-sklearn
+scikit-learn
