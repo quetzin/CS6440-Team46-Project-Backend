@@ -31,24 +31,56 @@ def calculate_age(birth_date: Optional[str]) -> Optional[int]:
   return age
 
 def calculate_status(vitals: Dict[str, Optional[float]]) -> str:
+
   status = "normal"
+  heart_rate = vitals.get("heartRate")
+  bp_sys = vitals.get("bpSys")
+  bp_dia = vitals.get("bpDia")
+  oxygen = vitals.get("spo2")
+  resp_rate = vitals.get("respRate")
+  temp = vitals.get("temp")
+
   # Logic to calculate status based on vitals
-  if vitals.get("heartRate") and vitals["heartRate"] > 120:
+  if heart_rate >= 130 or heart_rate <= 50:
     status = "critical"
-  elif vitals.get("heartRate") and vitals["heartRate"] > 100:
+  elif 50 < heart_rate < 60:
     status = "abnormal"
-  elif vitals.get("bpSys") and vitals["bpSys"] > 140:
+  elif 100 < heart_rate < 130:
+    status = "abnormal"
+
+  if bp_sys >= 140 or bp_sys <= 80:
     status = "critical"
-  elif vitals.get("bpSys") and vitals["bpSys"] > 120:
+  elif 80 < bp_sys < 90:
     status = "abnormal"
-  elif vitals.get("spo2") and vitals["spo2"] < 90:
+  elif 120 < bp_sys < 140:
+    status = "abnormal"
+
+  if bp_dia >= 100 or bp_dia <= 50:
     status = "critical"
-  elif vitals.get("spo2") and vitals["spo2"] < 95:
+  elif 50 < bp_dia < 60:
     status = "abnormal"
-  elif vitals.get("temp") and vitals["temp"] > 38.0:
+  elif 80 < bp_dia < 100:
+    status = "abnormal"
+
+  if oxygen <= 80:
     status = "critical"
-  elif vitals.get("temp") and vitals["temp"] > 37.3:
+  elif 80 < oxygen < 90:
     status = "abnormal"
+
+  if resp_rate >= 25 or resp_rate <= 10:
+    status = "critical"
+  elif 10 < resp_rate < 12:
+    status = "abnormal"
+  elif 18 < resp_rate < 25:
+    status = "abnormal"
+  
+  if temp >= 103 or temp <= 92:
+    status = "critical"
+  elif 92 < temp < 97.8:
+    status = "abnormal"
+  elif 99.1 < temp < 103:
+    status = "abnormal"
+
   return status
 
 # Get all patients
@@ -69,7 +101,7 @@ async def get_patients(request: Request):
   }
 
   async with httpx.AsyncClient() as client:
-    resp = await client.get(f"{BASE_URL}/Patient?_count=16", headers=headers)
+    resp = await client.get(f"{BASE_URL}/Patient?_sort=_id&_count=16", headers=headers)
     resp.raise_for_status()
     bundle = resp.json()
 
@@ -94,7 +126,7 @@ async def get_patients(request: Request):
         "bpDia": random.randint(60, 100),
         "spo2": random.randint(85, 100),
         "respRate": random.randint(12, 30),
-        "temp": round(random.uniform(35.0, 39.5), 1)
+        "temp": round(random.uniform(92, 103), 1)
       }
       #TODO: Replace the code above with an actual request
 
@@ -108,7 +140,13 @@ async def get_patients(request: Request):
 
       # Fetch lab results
       labs = []
-      labs_resp = await client.get(f"{BASE_URL}/Observation?patient={pid}&category=laboratory&_count=10", headers=headers)
+      labs_resp = {}
+      LABS = ["89579-7", "19224-5", "32693-4", "11558-4", "2703-7", "2019-8", "30934-4"] # LOINC CODES
+
+      #for lab in LABS:
+      #labs_resp = await client.get(f"{BASE_URL}/Observation?patient={pid}&category=laboratory&_count=5&code={lab}", headers=headers)
+      labs_resp = await client.get(f"{BASE_URL}/Observation?patient={pid}&category=laboratory&_count=5", headers=headers)
+
       labs_resp.raise_for_status()
       labs_data = labs_resp.json().get("entry", [])
       for lab_entry in labs_data:
@@ -126,6 +164,23 @@ async def get_patients(request: Request):
             "date": lab_date
           })
 
+      #TODO: Replace the code below with an actual request
+      # Fetch vitals (replace with an actual fetch from the EHR system)
+      '''labs = {
+        "mixedVenousO2": random.randint(80, 140),
+        "lactate": random.randint(90, 160),
+        "pH": random.randint(60, 100),
+        "pO2": random.randint(85, 100),
+        "pCO2": random.randint(12, 30),
+        "bnp": round(random.uniform(35.0, 39.5), 1)
+      }'''
+      #TODO: Replace the code above with an actual request
+
+      time_series = {
+          'Current': [{'time': '2025-09-11T14:30:00Z', 'value': 123}, {'time': '2025-09-12T14:30:00Z', 'value': 123}, {'time': '2025-09-13T14:30:00Z', 'value': 123}],
+          'Predicted': [{'time': '2025-09-11T14:30:00Z', 'value': 1}]
+        }
+
       # Calculate status based on vitals and labs
       status = calculate_status(vitals)
 
@@ -137,7 +192,8 @@ async def get_patients(request: Request):
         "weightLb": weight_lb or "Not Available",
         "status": status,
         "vitals": vitals,
-        "labs": labs or "Not Available"
+        "latestLabs": labs or "Not Available",
+        "timeSeries": time_series
       })
 
   # Store first request in app state (IN-MEMORY CACHE)
