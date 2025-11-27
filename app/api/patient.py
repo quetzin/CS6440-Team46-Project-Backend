@@ -3,10 +3,10 @@ from typing import Dict, List, Optional
 from fastapi.responses import JSONResponse
 from fastapi import APIRouter, HTTPException
 from starlette.requests import Request
-from api.observation import observations_db
-from api.monitoring import monitored_labs
-from services.auth import BASE_URL
-from utils.labs import generate_fake_labs
+from app.api.observation import observations_db
+# from api.monitoring import monitored_labs
+from app.services.auth import BASE_URL
+# from utils.labs import generate_fake_labs
 from fhir.resources.patient import Patient
 import httpx
 
@@ -73,7 +73,7 @@ def calculate_status(vitals: Dict[str, Optional[float]]) -> str:
     status = "abnormal"
   elif 18 < resp_rate < 25:
     status = "abnormal"
-  
+
   if temp >= 103 or temp <= 92:
     status = "critical"
   elif 92 < temp < 97.8:
@@ -90,7 +90,7 @@ async def get_patients(request: Request):
   # check cache first
   if hasattr(request.app.state, "patient_cache"):
     return JSONResponse(request.app.state.patient_cache)
-    
+
   token = request.session.get("token")
   if not token:
     raise HTTPException(status_code=401, detail="No SMART token found")
@@ -240,7 +240,7 @@ def get_patient_labs(patient_id: str):
     subject_ref = obs.subject.reference if obs.subject else None
 
     if category == "laboratory" and subject_ref == f"Patient/{patient_id}":
-      
+
       #TODO: Explore sending the lab monitoring status from this endpoint. \
       # Currently throws a TypeError: 'Observation' object does not \
       # support item assignment for obs["monitored"] = True
