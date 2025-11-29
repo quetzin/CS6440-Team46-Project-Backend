@@ -142,9 +142,9 @@ def predict_timeseries(payload: dict = Body(...)):
         series_copy.insert(0, {"time": future_date, "value": value_2026})
         new_ts[display_key] = series_copy
 
-    return {"timeSeries": new_ts}
+    return new_ts
 
-if __name__ == "__main__":
-    print("Running local test with hardcoded input...\n")
-    result = predict_timeseries(TEST_INPUT)
-    print(result)
+#if __name__ == "__main__":
+#    print("Running local test with hardcoded input...\n")
+#    result = predict_timeseries(TEST_INPUT)
+#    print(result)
