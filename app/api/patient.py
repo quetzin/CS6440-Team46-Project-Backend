@@ -164,25 +164,25 @@ def calculate_status_labs(labs) -> str:
   # B Natriuretic Peptide: >= 1000
 
   # Troponin: >= 34
-  if trop >= 34:
+  if trop is not None and trop >= 34:
     status = "critical"
   # Mixed Venous Oxygen Saturation: < 60 or > 85
-  if mixed < 60 or mixed > 85:
+  if mixed is not None and (mixed < 60 or mixed > 85):
     status = "critical"
   # Lactate: >= 4
-  if lac >= 4:
+  if lac is not None and lac >= 4:
     status = "critical"
   # pH: < 7.3 or >= 7.6
-  if ph <= 7.3 or ph >= 7.6:
+  if ph is not None and (ph <= 7.3 or ph >= 7.6):
     status = "critical"
   # pO2 Arterial: <= 60 
-  if p02 <= 60:
+  if p02 is not None and p02 <= 60:
     status = "critical"
   # pCO2 Arterial: <= 30 or >= 60
-  if pC02 <= 30    or pC02 >= 60:
+  if pC02 is not None and (pC02 <= 30 or pC02 >= 60):
     status = "critical"
   # B Natriuretic Peptide: >= 1000
-  if bN >= 1000:
+  if bN is not None and bN >= 1000:
     status = "critical"
 
   return status
