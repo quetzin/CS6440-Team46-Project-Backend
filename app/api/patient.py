@@ -96,6 +96,14 @@ def calculate_status_labs(labs) -> str:
   pC02_dte = ''
   bN_dte = ''
 
+  trop = None
+  mixed = None
+  lac = None
+  ph = None
+  p02 = None
+  pC02 = None
+  bN = None
+
   # Logic to calculate status based on most recent lab
   # Get most recent lab first
   for lab in labs:
