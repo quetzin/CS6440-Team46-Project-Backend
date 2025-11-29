@@ -1,10 +1,10 @@
 from fastapi import FastAPI
 import uvicorn
-from app.api.patient import router as patients_router
-from app.api.monitoring import router as monitored_labs_router
-from app.api.observation import router as labs_router
-from app.services.auth import router as auth_router
-from app.api.prediction import router as prediction_router
+from api.patient import router as patients_router
+from api.monitoring import router as monitored_labs_router
+from api.observation import router as labs_router
+from services.auth import router as auth_router
+from api.prediction import router as prediction_router
 from starlette.middleware.sessions import SessionMiddleware
 from fastapi.middleware.cors import CORSMiddleware
 
