@@ -1,86 +1,150 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Body
 import joblib
 import pandas as pd
-import numpy as np
 from pathlib import Path
+
+TEST_INPUT = {
+    "timeSeries": {
+        "Troponin": [
+            {"time": "2025-11-25T10:00:00Z", "value": 15},
+            {"time": "2024-11-25T10:00:00Z", "value": 10},
+            {"time": "2023-11-25T10:00:00Z", "value": 19},
+            {"time": "2022-11-25T10:00:00Z", "value": 15},
+            {"time": "2021-11-25T10:00:00Z", "value": 12},
+        ],
+        "Mixed VOS": [
+            {"time": "2025-11-25T10:00:00Z", "value": 77},
+            {"time": "2024-11-25T10:00:00Z", "value": 67},
+            {"time": "2023-11-25T10:00:00Z", "value": 75},
+            {"time": "2022-11-25T10:00:00Z", "value": 68},
+            {"time": "2021-11-25T10:00:00Z", "value": 70},
+        ],
+        "Lactate": [
+            {"time": "2025-11-25T10:00:00Z", "value": 2.2},
+            {"time": "2024-11-25T10:00:00Z", "value": 0.55},
+            {"time": "2023-11-25T10:00:00Z", "value": 1.9},
+            {"time": "2022-11-25T10:00:00Z", "value": 1.7},
+            {"time": "2021-11-25T10:00:00Z", "value": 1.5},
+        ],
+        "pH": [
+            {"time": "2025-11-25T10:00:00Z", "value": 7.41},
+            {"time": "2024-11-25T10:00:00Z", "value": 7.45},
+            {"time": "2023-11-25T10:00:00Z", "value": 7.36},
+            {"time": "2022-11-25T10:00:00Z", "value": 7.38},
+            {"time": "2021-11-25T10:00:00Z", "value": 7.35},
+        ],
+        "pO2 Arterial": [
+            {"time": "2021-11-25T10:00:00Z", "value": 86},
+            {"time": "2021-11-25T10:00:00Z", "value": 92},
+            {"time": "2021-11-25T10:00:00Z", "value": 75},
+            {"time": "2021-11-25T10:00:00Z", "value": 81},
+            {"time": "2021-11-25T10:00:00Z", "value": 80},
+        ],
+        "pCO2 Arterial": [
+            {"time": "2025-11-25T10:00:00Z", "value": 30},
+            {"time": "2024-11-25T10:00:00Z", "value": 45},
+            {"time": "2023-11-25T10:00:00Z", "value": 35},
+            {"time": "2022-11-25T10:00:00Z", "value": 37},
+            {"time": "2021-11-25T10:00:00Z", "value": 35},
+        ],
+        "B Natr Peptide": [
+            {"time": "2025-11-25T10:00:00Z", "value": 25},
+            {"time": "2024-11-25T10:00:00Z", "value": 90},
+            {"time": "2023-11-25T10:00:00Z", "value": 80},
+            {"time": "2022-11-25T10:00:00Z", "value": 60},
+            {"time": "2021-11-25T10:00:00Z", "value": 50},
+        ],
+        "Predicted": [
+            {"time": "2025-09-11T14:30:00Z", "value": 1}
+        ]
+    }
+}
 
 router = APIRouter()
 
-# -----------------------------------
-# Load the saved joblib model bundle
-# (Assumes the file is in the same directory or adjust the path)
-# -----------------------------------
 MODEL_PATH = Path("linear_models_all_metrics.joblib")
 
 if MODEL_PATH.exists():
     bundle = joblib.load(MODEL_PATH)
-    ranges   = bundle["ranges"]
-    metrics  = bundle["metrics"]
-    models   = bundle["models"]
-    means    = bundle["df_means"]
+    ranges = bundle["ranges"]
+    metrics = bundle["metrics"]
+    models = bundle["models"]
+    means = bundle["df_means"]
     feat_ord = bundle["feature_order_per_target"]
 else:
     bundle = None
 
-# -------------------------------------------------------
-# Helper: predict a target metric using feature snapshot
-# -------------------------------------------------------
-def predict_target(target: str, snapshot: dict):
-    model = models[target]
-    X = pd.DataFrame([snapshot])
-
-    # fill missing features with mean
-    for col in feat_ord[target]:
-        if col not in X.columns:
-            X[col] = means[col]
-
-    X = X[feat_ord[target]]  # reorder columns
-    pred = float(model.predict(X)[0])
-
-    # Clip to normal range
-    lo, hi = ranges[target]
-    return max(lo, min(hi, pred))
-
-# -------------------------------------------------------
-# Hard-coded dummy histories (placeholder; change later)
-# -------------------------------------------------------
-dummy_histories = {
-    "Troponin": [2, 3, 4, 6, 5, 7],
-    "Heart rate": [78, 82, 85],
-    "Lactate": [1.1, 1.2, 1.3],
-    "pH": [7.40, 7.38, 7.39],
-    "pO2 Arterial": [92, 95, 93],
-    "pCO2 Arterial": [40, 38, 41],
-    "Sodium": [140, 138, 141],
-    "Potassium": [4.2, 4.0, 4.1],
-    "Creatinine": [0.9, 1.0, 0.95],
-    "BUN": [15, 16, 14],
+DISPLAY_TO_INTERNAL = {
+    "Mixed VOS": "Mixed Venous Oxygen Saturation",
+    "B Natr Peptide": "B Natriuretic Peptide",
 }
 
-# ensure all metrics exist
-for m in (metrics if bundle else []):
-    if m not in dummy_histories:
-        dummy_histories[m] = [means[m]] if bundle else [0]
+def to_internal(name: str) -> str:
+    return DISPLAY_TO_INTERNAL.get(name, name)
 
-# -------------------------------------------------------
-# API ROUTE: /predict-demo
-# Returns a JSON dict of predictions for all metrics
-# -------------------------------------------------------
-@router.get("/predict-demo")
-def predict_demo():
+def predict_target(target: str, snapshot: dict) -> float:
+    model = models[target]
+    df = pd.DataFrame([snapshot])
+    for col in feat_ord[target]:
+        if col not in df.columns:
+            df[col] = means[col]
+    df = df[feat_ord[target]]
+    p = float(model.predict(df)[0])
+    lo, hi = ranges[target]
+    return max(lo, min(hi, p))
+
+def build_snapshot(ts: dict) -> dict:
+    snapshot = {}
+    for internal_metric in metrics:
+        display_key = None
+        for k in ts.keys():
+            if to_internal(k) == internal_metric:
+                display_key = k
+                break
+        if display_key is not None and ts[display_key]:
+            snapshot[internal_metric] = float(ts[display_key][0]["value"])
+        else:
+            snapshot[internal_metric] = float(means[internal_metric])
+    return snapshot
+
+@router.post("/predict-timeseries")
+def predict_timeseries(payload: dict = Body(...)):
     if bundle is None:
-        return {"error": "Model file not found. Please place linear_models_all_metrics.joblib"}
+        return {"error": "Model file not found."}
 
-    # build snapshot from last value of each metric
-    snapshot = {m: float(dummy_histories[m][-1]) for m in metrics}
+    ts = payload["timeSeries"]
+    snapshot = build_snapshot(ts)
 
-    # run predictions
-    results = {}
+    predictions = {}
     for target in metrics:
-        pred = predict_target(target, {k: v for k, v in snapshot.items() if k != target})
-        results[target] = pred
+        features = {k: v for k, v in snapshot.items() if k != target}
+        predictions[target] = predict_target(target, features)
 
-    return {
-        "message": "Dummy ML predictions",
-        "predictions": results
-    }
+    future_date = "2026-11-25T10:00:00Z"
+    new_ts = {}
+
+    for display_key, series in ts.items():
+        if display_key == "Predicted":
+            new_ts[display_key] = list(series)
+            continue
+
+        series_copy = list(series)
+        internal_name = to_internal(display_key)
+
+        if internal_name in predictions:
+            value_2026 = predictions[internal_name]
+        else:
+            if series_copy:
+                value_2026 = float(series_copy[0]["value"])
+            else:
+                value_2026 = 0.0
+
+        series_copy.insert(0, {"time": future_date, "value": value_2026})
+        new_ts[display_key] = series_copy
+
+    return {"timeSeries": new_ts}
+
+if __name__ == "__main__":
+    print("Running local test with hardcoded input...\n")
+    result = predict_timeseries(TEST_INPUT)
+    print(result)
