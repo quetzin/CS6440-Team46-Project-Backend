@@ -10,4 +10,5 @@ uvicorn[standard]
 starlette
 joblib
 pandas
+sklearn
 scikit-learn
