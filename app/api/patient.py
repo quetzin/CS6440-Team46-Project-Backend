@@ -8,6 +8,7 @@ from api.monitoring import monitored_labs
 from services.auth import BASE_URL
 from utils.labs import generate_fake_labs
 from fhir.resources.patient import Patient
+from api.prediction import predict_timeseries
 import httpx
 
 router = APIRouter()
@@ -211,7 +212,7 @@ async def get_patients(request: Request):
     # use to retrieve our data. This data will be preloaded with the shock/emergency labs provided by our
     # mentors. Note: Our ICU unit consists of 16 beds, hence we can only retrieve 16 patients at any given
     # time. This is simulated data.
-    resp = await client.get(f"{BASE_URL}/Patient?_sort=_id&_count=16&name:contains=%20T46", headers=headers)
+    resp = await client.get(f"{BASE_URL}/Patient?_sort=_id&_count=16&name:contains=%20T46", headers=headers) 
     resp.raise_for_status()
     bundle = resp.json()
 
@@ -306,8 +307,10 @@ async def get_patients(request: Request):
             case _: lab_name
           time_series[lab_name] = labs_time_series
       
-      # TODO: Add ML Prediction tab here. Replace time for future time and value with ML function returned variable
-      time_series['Predicted'] = [{'time': '2025-09-11T14:30:00Z', 'value': 1}]
+      #Add ML Prediction tab here. Replace time for future time and value with ML function returned variable
+      ml_time_series_dict = {}
+      ml_time_series_dict["timeSeries"] = time_series
+      ml_time_series_result = predict_timeseries(ml_time_series_dict)
 
       # Patient status. We will check both vitals and labs
       # If based on vitals this patient is Abnormal or Critical, then no need
@@ -334,7 +337,7 @@ async def get_patients(request: Request):
         "status": status,
         "vitals": vitals,
         "latestLabs": labs or "Not Available",
-        "timeSeries": time_series
+        "timeSeries": ml_time_series_result
       })
 
   # Store first request in app state (IN-MEMORY CACHE)
